@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agéntica · Panel</title>
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<header class="barra">
+  <div class="marca"><span class="logo" aria-hidden="true">◆</span> <strong id="sistema">Agéntica</strong>
+    <span id="version" class="sutil"></span></div>
+  <nav id="pestanas" role="tablist">
+    <button data-vista="panel" class="activa">Panel</button>
+    <button data-vista="ejecuciones">Ejecuciones</button>
+    <button data-vista="lanzar">Lanzar</button>
+    <button data-vista="eventos">Eventos</button>
+    <button data-vista="gobernanza">Gobernanza <span id="badge-aprob" class="badge" hidden></span></button>
+    <button data-vista="costes">Costes</button>
+    <button data-vista="config">Configuración</button>
+    <button data-vista="modos">Modos</button>
+  </nav>
+  <div class="acceso">
+    <span id="vivo" class="punto" title="Conexión en vivo"></span>
+    <input id="token" type="password" placeholder="Token de acceso" autocomplete="off" aria-label="Token">
+    <button id="tema" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">◐</button>
+  </div>
+</header>
+<div id="avisos"></div>
+
+<main>
+  <!-- PANEL -->
+  <section id="v-panel" class="vista activa">
+    <div class="kpis" id="kpis"></div>
+    <div class="rejilla2">
+      <div class="tarjeta"><h2>Actividad en vivo</h2><ol id="actividad" class="feed"></ol></div>
+      <div class="tarjeta"><h2>Últimas ejecuciones</h2><div id="ultimas"></div></div>
+    </div>
+  </section>
+
+  <!-- EJECUCIONES -->
+  <section id="v-ejecuciones" class="vista">
+    <div class="filtros">
+      <select id="f-estado" aria-label="Estado"><option value="">Todos los estados</option>
+        <option>en_curso</option><option>esperando</option><option>completada</option><option>fallida</option>
+        <option>cancelada</option></select>
+      <button id="recargar-ej">Actualizar</button>
+    </div>
+    <div class="rejilla2 ancha">
+      <div class="tarjeta"><div id="lista-ej"></div></div>
+      <div class="tarjeta" id="detalle-ej"><p class="sutil">Elige una ejecución para ver su traza.</p></div>
+    </div>
+  </section>
+
+  <!-- LANZAR -->
+  <section id="v-lanzar" class="vista">
+    <div class="rejilla2">
+      <form class="tarjeta" id="form-lanzar">
+        <h2>Lanzar un agente o equipo</h2>
+        <label>Objetivo <select id="objetivo" required></select></label>
+        <p id="objetivo-desc" class="sutil"></p>
+        <label>Entrada <textarea id="entrada" rows="7" required placeholder="Describe la tarea…"></textarea></label>
+        <label class="fila"><input type="checkbox" id="esperar"> Esperar al resultado</label>
+        <button class="primario">Lanzar</button>
+        <div id="res-lanzar"></div>
+      </form>
+      <form class="tarjeta" id="form-evento">
+        <h2>Publicar un evento</h2>
+        <p class="sutil">Lo mismo que haría un servicio externo, una función serverless u otro agente.</p>
+        <label>Tema <input id="ev-tema" required placeholder="tickets.nuevo" list="temas"></label>
+        <datalist id="temas"></datalist>
+        <label>Payload (JSON) <textarea id="ev-payload" rows="5">{"texto": "La app falla al pagar"}</textarea></label>
+        <label>Clave de idempotencia (opcional) <input id="ev-clave"></label>
+        <button class="primario">Publicar</button>
+        <div id="res-evento"></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- EVENTOS -->
+  <section id="v-eventos" class="vista">
+    <div class="filtros">
+      <input id="f-tema" placeholder="Tema (admite *)" aria-label="Tema">
+      <select id="f-ev-estado" aria-label="Estado"><option value="">Todos</option><option>pendiente</option>
+        <option>procesando</option><option>hecho</option><option>muerto</option><option>sin_suscriptor</option>
+        <option>interno</option></select>
+      <button id="recargar-ev">Actualizar</button>
+    </div>
+    <div class="tarjeta"><h2>Suscripciones</h2><div id="suscripciones"></div></div>
+    <div class="tarjeta"><h2>Eventos</h2><div id="lista-ev"></div></div>
+  </section>
+
+  <!-- GOBERNANZA -->
+  <section id="v-gobernanza" class="vista">
+    <div class="rejilla2">
+      <div class="tarjeta"><h2>Aprobaciones pendientes</h2><div id="aprobaciones"></div></div>
+      <div class="tarjeta"><h2>Control del sistema</h2>
+        <p id="estado-sistema"></p>
+        <div class="fila"><button id="pausar">Pausar</button><button id="reanudar">Reanudar</button></div>
+        <h3>Presupuesto de hoy</h3><div id="presupuesto"></div>
+        <h3>Integridad de la auditoría</h3>
+        <div class="fila"><button id="verificar">Verificar cadena</button><span id="integridad"></span></div>
+      </div>
+    </div>
+    <div class="tarjeta"><h2>Auditoría</h2><div id="auditoria"></div></div>
+  </section>
+
+  <!-- COSTES -->
+  <section id="v-costes" class="vista">
+    <div class="filtros">
+      <select id="c-agrupar" aria-label="Agrupar por"><option value="equipo">Por equipo</option>
+        <option value="agente">Por agente</option><option value="modelo">Por modelo</option>
+        <option value="dia">Por día</option></select>
+      <select id="c-dias" aria-label="Periodo"><option value="1">Hoy</option><option value="7" selected>7 días</option>
+        <option value="30">30 días</option><option value="90">90 días</option></select>
+    </div>
+    <div class="tarjeta"><h2 id="c-titulo">Coste</h2><div id="grafico-costes" class="barras"></div>
+      <details><summary>Ver tabla</summary><div id="tabla-costes"></div></details></div>
+  </section>
+
+  <!-- CONFIGURACIÓN -->
+  <section id="v-config" class="vista">
+    <div class="rejilla2 ancha">
+      <div class="tarjeta">
+        <h2>Configuración del sistema (YAML)</h2>
+        <textarea id="yaml" rows="28" spellcheck="false" wrap="off" class="codigo" aria-label="YAML de configuración"></textarea>
+        <div class="fila"><button id="validar">Validar</button><button id="guardar" class="primario">Guardar y aplicar</button>
+          <a href="#" id="descargar-doc">Documentación generada</a></div>
+        <div id="res-config"></div>
+      </div>
+      <div class="tarjeta"><h2>Topología</h2><div id="topologia"></div>
+        <h3>Versiones</h3><div id="versiones"></div></div>
+    </div>
+  </section>
+
+  <!-- MODOS -->
+  <section id="v-modos" class="vista"><div id="catalogo" class="catalogo"></div></section>
+</main>
+<div id="tip" class="tip" role="tooltip" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

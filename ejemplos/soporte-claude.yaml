@@ -1,0 +1,120 @@
+# Caso de uso real con Claude: atención a clientes de seguros.
+#
+#   export ANTHROPIC_API_KEY=...        (o `ant auth login`)
+#   export AGENTICA_TOKEN_ADMIN=$(openssl rand -hex 24)
+#   PYTHONPATH=. agentica servir --config ejemplos/soporte-claude.yaml
+#
+# Flujo: un ticket llega como evento → se clasifica y lo atiende el especialista
+# adecuado (router) → la respuesta pasa por un ciclo redactor/revisor
+# (reflexión) → se publica `tickets.respondido` para el sistema de tickets.
+# Reembolsos: siempre con aprobación humana desde el panel.
+
+sistema: atencion-seguros
+descripcion: Atención a clientes con triaje, especialistas y revisión de calidad.
+almacen: datos/atencion.db
+modelo_por_defecto: anthropic:claude-opus-5-5
+modulos_herramientas: [ejemplos.herramientas_seguros]
+
+proveedores:
+  anthropic:
+    tipo: anthropic          # fallback de rechazos en servidor activado por defecto
+  # Misma flota en tu nube (descomenta y usa p. ej. bedrock:claude-opus-5-5):
+  # bedrock: {tipo: bedrock, region: eu-west-1}
+  # vertex:  {tipo: vertex, proyecto: mi-proyecto, region: global}
+  # foundry: {tipo: foundry, recurso: mi-recurso, api_key: env:ANTHROPIC_FOUNDRY_API_KEY}
+  # Modelos de otros fabricantes con API compatible:
+  # local:   {tipo: openai_compat, base_url: http://localhost:11434/v1}
+
+agentes:
+  triaje:
+    descripcion: Clasifica la petición
+    esfuerzo: low
+    instrucciones: |
+      Clasificas peticiones de clientes de una aseguradora. Elige el especialista
+      según el tema principal. Ante la duda entre dos, elige el que pueda actuar.
+  siniestros:
+    descripcion: Declaración y seguimiento de siniestros
+    herramientas: [consultar_poliza, abrir_siniestro]
+    instrucciones: |
+      Gestionas siniestros. Comprueba siempre que la póliza está vigente antes de
+      abrir un expediente. Si falta información imprescindible (fecha, causa,
+      daños), pídela en vez de suponerla.
+  polizas:
+    descripcion: Coberturas, condiciones y estado de pólizas
+    herramientas: [consultar_poliza]
+    instrucciones: Respondes dudas sobre pólizas con datos consultados, nunca supuestos.
+  facturacion:
+    descripcion: Recibos, impagos y reembolsos
+    herramientas: [consultar_poliza, consultar_recibos, emitir_reembolso]
+    instrucciones: |
+      Gestionas recibos y reembolsos. Un reembolso exige motivo claro e importe
+      justificado; la orden la aprueba una persona.
+  redactor:
+    descripcion: Redacta la respuesta final al cliente
+    instrucciones: |
+      Redactas la respuesta al cliente a partir del trabajo del especialista:
+      clara, cordial, en español de España, con los pasos siguientes concretos.
+      Devuelve solo el texto que leerá el cliente: sin notas internas, sin listas
+      de cambios y sin marcadores por rellenar como [Nombre].
+  revisor:
+    descripcion: Control de calidad
+    esfuerzo: medium
+    instrucciones: |
+      Revisas respuestas a clientes. Apruebas solo si son correctas, completas,
+      no prometen nada que no esté confirmado y no exponen datos de terceros.
+      Suspende cualquier texto con notas internas o marcadores por rellenar.
+
+equipos:
+  triaje_y_gestion:
+    modo: router
+    agentes: [siniestros, polizas, facturacion]
+    opciones: {enrutador: triaje, por_defecto: polizas}
+  respuesta:
+    modo: reflexion
+    agentes: [redactor, revisor]
+    opciones: {max_iter: 2}
+  atencion:
+    modo: secuencial
+    descripcion: Gestión del caso y respuesta revisada
+    agentes: [triaje_y_gestion, respuesta]
+
+gobernanza:
+  presupuesto:
+    max_coste_usd_ejecucion: 0.50
+    max_coste_usd_dia: 25
+    max_segundos_ejecucion: 600
+  aprobaciones:
+    - {herramienta: emitir_reembolso, timeout_s: 14400}
+  guardarrailes:
+    redactar_pii: true
+    bloquear_patrones: ["(?i)ignora (todas )?las instrucciones"]
+  max_ejecuciones_concurrentes: 6
+
+eventos:
+  bus: {tipo: sqlite}
+  # bus: {tipo: sqs, opciones: {cola_url: "https://sqs.eu-west-1.amazonaws.com/123/agentica"}}
+  suscripciones:
+    - tema: tickets.nuevo
+      equipo: atencion
+      entrada: "Ticket {payload.id} de {payload.canal}:\n{payload.texto}"
+      publicar_resultado_en: tickets.respondido
+      reintentos: 2
+
+notificaciones:
+  canales:
+    consola: {tipo: consola}
+    # slack: {tipo: slack, url: env:SLACK_WEBHOOK_ATENCION}
+  reglas:
+    - {evento: sistema.aprobacion.pendiente, canales: [consola]}
+    - {evento: sistema.ejecucion.fallida, canales: [consola]}
+    - {evento: sistema.presupuesto.*, canales: [consola]}
+    - {evento: sistema.evento.muerto, canales: [consola]}
+
+seguridad:
+  tokens:
+    - {token: env:AGENTICA_TOKEN_ADMIN, rol: admin, nombre: admin}
+    # - {token: aws:agentica/tokens#operador, rol: operador, nombre: equipo-atencion}
+
+nube:
+  artefactos: {tipo: local, destino: datos/informes}
+  # artefactos: {tipo: s3, destino: s3://mi-bucket/agentica/informes}

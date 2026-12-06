@@ -1,0 +1,162 @@
+{
+ "haiku": [
+  {
+   "agente": "redactor",
+   "modelo": "databricks-claude-haiku-5-5",
+   "llamadas": 5,
+   "coste": 0.0023786000000000002,
+   "te": 3701,
+   "ts": 4017
+  },
+  {
+   "agente": "revisor",
+   "modelo": "databricks-claude-haiku-5-5",
+   "llamadas": 5,
+   "coste": 0.002372,
+   "te": 6460,
+   "ts": 3452
+  },
+  {
+   "agente": "siniestros",
+   "modelo": "databricks-claude-haiku-5-5",
+   "llamadas": 2,
+   "coste": 0.0007270000000000001,
+   "te": 1715,
+   "ts": 1111
+  },
+  {
+   "agente": "facturacion",
+   "modelo": "databricks-claude-haiku-5-5",
+   "llamadas": 3,
+   "coste": 0.0007260000000000001,
+   "te": 3015,
+   "ts": 849
+  },
+  {
+   "agente": "polizas",
+   "modelo": "databricks-claude-haiku-5-5",
+   "llamadas": 4,
+   "coste": 0.0005495999999999999,
+   "te": 2466,
+   "ts": 606
+  },
+  {
+   "agente": "triaje",
+   "modelo": "databricks-claude-haiku-5-5",
+   "llamadas": 4,
+   "coste": 0.0003928,
+   "te": 2108,
+   "ts": 364
+  }
+ ],
+ "mixta": [
+  {
+   "agente": "revisor",
+   "modelo": "databricks-claude-opus-5-5",
+   "llamadas": 7,
+   "coste": 0.152928,
+   "te": 9382,
+   "ts": 5770
+  },
+  {
+   "agente": "facturacion",
+   "modelo": "databricks-claude-sonnet-5-5",
+   "llamadas": 3,
+   "coste": 0.013219999999999999,
+   "te": 2755,
+   "ts": 771
+  },
+  {
+   "agente": "siniestros",
+   "modelo": "databricks-claude-sonnet-5-5",
+   "llamadas": 2,
+   "coste": 0.011684,
+   "te": 1637,
+   "ts": 841
+  },
+  {
+   "agente": "polizas",
+   "modelo": "databricks-claude-sonnet-5-5",
+   "llamadas": 4,
+   "coste": 0.01056,
+   "te": 2375,
+   "ts": 581
+  },
+  {
+   "agente": "redactor",
+   "modelo": "databricks-claude-haiku-5-5",
+   "llamadas": 7,
+   "coste": 0.0036986000000000002,
+   "te": 7696,
+   "ts": 5858
+  },
+  {
+   "agente": "triaje",
+   "modelo": "databricks-claude-haiku-5-5",
+   "llamadas": 4,
+   "coste": 0.0003928,
+   "te": 2108,
+   "ts": 364
+  }
+ ],
+ "opus": [
+  {
+   "agente": "revisor",
+   "modelo": "databricks-claude-opus-5-5",
+   "llamadas": 7,
+   "coste": 0.142868,
+   "te": 9957,
+   "ts": 5152
+  },
+  {
+   "agente": "redactor",
+   "modelo": "databricks-claude-opus-5-5",
+   "llamadas": 7,
+   "coste": 0.12858,
+   "te": 7810,
+   "ts": 4867
+  },
+  {
+   "agente": "polizas",
+   "modelo": "databricks-claude-opus-5-5",
+   "llamadas": 4,
+   "coste": 0.03238,
+   "te": 2375,
+   "ts": 1144
+  },
+  {
+   "agente": "siniestros",
+   "modelo": "databricks-claude-opus-5-5",
+   "llamadas": 3,
+   "coste": 0.031184,
+   "te": 2841,
+   "ts": 991
+  },
+  {
+   "agente": "facturacion",
+   "modelo": "databricks-claude-opus-5-5",
+   "llamadas": 3,
+   "coste": 0.029996000000000002,
+   "te": 2904,
+   "ts": 919
+  },
+  {
+   "agente": "triaje",
+   "modelo": "databricks-claude-opus-5-5",
+   "llamadas": 4,
+   "coste": 0.015412,
+   "te": 2108,
+   "ts": 349
+  }
+ ],
+ "unico": [
+  {
+   "agente": "agente_unico",
+   "modelo": "databricks-claude-opus-5-5",
+   "llamadas": 10,
+   "coste": 0.119712,
+   "te": 12608,
+   "ts": 3464
+  }
+ ]
+}

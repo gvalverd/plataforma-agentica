@@ -1,0 +1,99 @@
+# Demostración completa sin claves: un equipo por cada modo de colaboración,
+# eventos, gobernanza y notificaciones. Usa el proveedor simulado (mock), que
+# responde de forma determinista. Para usar Claude, cambia modelo_por_defecto
+# a "anthropic:claude-opus-5-5" (ver ejemplos/soporte-claude.yaml).
+#
+#   agentica servir --config ejemplos/demo.yaml      → http://127.0.0.1:8000
+
+sistema: demo-agentica
+descripcion: Catálogo vivo de modos de colaboración con agentes simulados.
+almacen: datos/demo.db
+modelo_por_defecto: simulado:mock-1
+
+proveedores:
+  simulado:
+    tipo: mock
+    guion_ciclico: true
+    guion:
+      comercial:
+        - herramienta: {nombre: transferir_a, argumentos: {agente: contratacion, motivo: "El cliente quiere contratar"}}
+      recepcion:
+        - herramienta: {nombre: emitir_evento, argumentos: {tema: pedido.recibido, payload: {pedido: 42}}}
+        - "Pedido registrado y publicado."
+      validador:
+        - herramienta: {nombre: emitir_evento, argumentos: {tema: pedido.validado, payload: {pedido: 42, ok: true}}}
+        - "Pedido validado."
+      cierre:
+        - herramienta: {nombre: emitir_evento, argumentos: {tema: fin, payload: {resultado: "Pedido 42 procesado de principio a fin."}}}
+        - "Proceso cerrado."
+
+precios:
+  mock-1: [1.0, 2.0]   # precio ficticio para ver el control de costes en el panel
+
+agentes:
+  clasificador: {descripcion: Clasifica peticiones y elige destino}
+  analista: {descripcion: Analiza datos y extrae conclusiones, herramientas: [calcular, leer_pizarra, escribir_pizarra]}
+  redactor: {descripcion: Redacta textos claros para negocio}
+  revisor: {descripcion: Revisa calidad y exactitud}
+  juez: {descripcion: Decide entre alternativas}
+  planificador: {descripcion: Descompone tareas en pasos}
+  supervisor: {descripcion: Dirige el trabajo del equipo}
+  investigador_a: {descripcion: Investiga con enfoque técnico}
+  investigador_b: {descripcion: Investiga con enfoque de negocio}
+  ventas: {descripcion: Atiende consultas comerciales}
+  soporte: {descripcion: Resuelve incidencias técnicas}
+  comercial: {descripcion: Primer contacto comercial}
+  contratacion: {descripcion: Cierra contrataciones}
+  recepcion: {descripcion: Recibe pedidos, herramientas: [emitir_evento], escucha: [inicio]}
+  validador: {descripcion: Valida pedidos, herramientas: [emitir_evento], escucha: [pedido.recibido]}
+  cierre: {descripcion: Cierra pedidos, herramientas: [emitir_evento], escucha: [pedido.validado]}
+  # Escalado: mismo conocimiento (hereda), distinto modelo; el ligero puede consultar al experto.
+  experto: {descripcion: Criterio experto para casos difíciles}
+  soporte_ligero: {hereda: soporte, asesor: experto, asesor_max_usos: 1}
+  soporte_experto: {hereda: soporte}
+
+equipos:
+  t_unico: {modo: unico, agentes: [analista]}
+  t_secuencial: {modo: secuencial, agentes: [analista, redactor, revisor]}
+  t_paralelo: {modo: paralelo, agentes: [investigador_a, investigador_b], opciones: {agregador: redactor}}
+  t_router: {modo: router, agentes: [ventas, soporte], opciones: {enrutador: clasificador}}
+  t_mapa: {modo: mapa_reduce, agentes: [analista], opciones: {divisor: planificador, reductor: redactor}}
+  t_supervisor: {modo: supervisor, agentes: [investigador_a, investigador_b, redactor], opciones: {supervisor: supervisor}}
+  t_jerarquico: {modo: jerarquico, agentes: [t_paralelo, t_secuencial], opciones: {supervisor: supervisor}}
+  t_plan: {modo: plan_ejecutar, agentes: [investigador_a, analista, redactor], opciones: {planificador: planificador, sintetizador: redactor}}
+  t_enjambre: {modo: enjambre, agentes: [comercial, contratacion]}
+  t_reflexion: {modo: reflexion, agentes: [redactor, revisor], opciones: {max_iter: 3}}
+  t_debate: {modo: debate, agentes: [investigador_a, investigador_b], opciones: {juez: juez, rondas: 2}}
+  t_votacion: {modo: votacion, agentes: [analista, investigador_a, investigador_b], opciones: {juez: juez}}
+  t_chat: {modo: chat_grupal, agentes: [analista, redactor, revisor], opciones: {max_turnos: 4}}
+  t_pizarra: {modo: pizarra, agentes: [investigador_a, investigador_b], opciones: {controlador: juez}}
+  t_coreografia: {modo: coreografia, agentes: [recepcion, validador, cierre]}
+  t_cascada: {modo: cascada, agentes: [soporte_ligero, soporte_experto], opciones: {verificador: revisor}}
+
+# Comprobaciones deterministas (sin modelo) sobre la salida y los hechos.
+verificaciones:
+  - nombre: sin notas internas
+    aplica_a: t_cascada
+    prohibido: ["(?i)nota interna", "\\[(?:nombre|fecha|importe)[^\\]]*\\]"]
+
+gobernanza:
+  presupuesto: {max_coste_usd_ejecucion: 1.0, max_coste_usd_dia: 20}
+  aprobaciones:
+    - {herramienta: http_get, timeout_s: 600}
+  guardarrailes:
+    bloquear_patrones: ["(?i)ignora (todas )?las instrucciones"]
+
+eventos:
+  bus: {tipo: sqlite}
+  suscripciones:
+    - {tema: tickets.nuevo, equipo: t_router, entrada: "{payload.texto}", publicar_resultado_en: tickets.resuelto}
+    - {tema: documentos.lote, equipo: t_mapa, entrada: "{payload.documentos}"}
+
+notificaciones:
+  canales:
+    consola: {tipo: consola}
+  reglas:
+    - {evento: sistema.aprobacion.pendiente, canales: [consola]}
+    - {evento: sistema.ejecucion.fallida, canales: [consola]}
+    - {evento: sistema.presupuesto.*, canales: [consola]}
+    - {evento: sistema.evento.muerto, canales: [consola]}

@@ -1,0 +1,17 @@
+# Arranque local completo: plataforma + Redis como bus de eventos opcional.
+#   docker compose up --build        → http://localhost:8000
+services:
+  agentica:
+    build: {context: ., args: {EXTRAS: "anthropic,redis"}}
+    ports: ["8000:8000"]
+    environment:
+      AGENTICA_CONFIG: /app/ejemplos/demo.yaml
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - datos:/app/datos
+  redis:
+    image: redis:7.4-alpine
+    profiles: ["redis"]
+    ports: ["6379:6379"]
+volumes:
+  datos:
