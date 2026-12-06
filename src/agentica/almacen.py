@@ -42,6 +42,8 @@ CREATE TABLE IF NOT EXISTS aprobaciones (
 CREATE TABLE IF NOT EXISTS auditoria (
   n INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, actor TEXT, accion TEXT, objeto TEXT, detalle TEXT,
   hash_prev TEXT, hash TEXT);
+CREATE TABLE IF NOT EXISTS efectos_unicos (
+  clave TEXT PRIMARY KEY, herramienta TEXT, ejecucion_id TEXT, resultado TEXT, texto TEXT, creado REAL);
 CREATE TABLE IF NOT EXISTS configuraciones (
   version INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, autor TEXT, yaml TEXT, hash TEXT);
 """
@@ -252,6 +254,21 @@ class Almacen:
         return {"ejecuciones": {f["estado"]: f["n"] for f in ej}, "eventos": {f["estado"]: f["n"] for f in ev},
                 "tokens_entrada": tot["te"], "tokens_salida": tot["ts"], "coste": tot["c"],
                 "latencias": {f["tipo"]: (f["n"], f["media"]) for f in lat}, "aprobaciones_pendientes": ap["n"]}
+
+    # -- efectos únicos entre ejecuciones ------------------------------------
+    def efecto_unico(self, clave: str, desde: float) -> dict | None:
+        d = self._uno("SELECT * FROM efectos_unicos WHERE clave=? AND creado>=?", (clave, desde))
+        if d and isinstance(d.get("resultado"), str):
+            try:
+                d["resultado"] = json.loads(d["resultado"])
+            except json.JSONDecodeError:
+                pass
+        return d
+
+    def registrar_efecto_unico(self, clave: str, herramienta: str, ejecucion_id: str, resultado: Any,
+                               texto: str) -> None:
+        self._x("INSERT OR REPLACE INTO efectos_unicos(clave, herramienta, ejecucion_id, resultado, texto, creado) "
+                "VALUES (?,?,?,?,?,?)", (clave, herramienta, ejecucion_id, _j(resultado), texto, time.time()))
 
     # -- auditoría ---------------------------------------------------------
     def auditar(self, actor: str, accion: str, objeto: str, detalle: Any = None) -> None:

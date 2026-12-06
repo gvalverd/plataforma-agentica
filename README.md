@@ -90,5 +90,5 @@ agentica emitir   --url URL TEMA '{"json": 1}' [--token T]
 ## Tests
 
 ```bash
-uv run pytest            # 75 tests, sin red ni claves
+uv run pytest            # 78 tests, sin red ni claves
 ```

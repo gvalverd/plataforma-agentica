@@ -275,3 +275,45 @@ async def test_secuencial_pasa_hechos(tmp_path):
         assert "Hechos registrados" in red and "S-1" in red
     finally:
         await m.detener()
+
+
+# -- coordinación entre ejecuciones ----------------------------------------------
+
+async def test_limitador_de_cuota_hace_esperar_cuando_se_agota():
+    from agentica.coordinacion import LimitadorCuota
+    lim = LimitadorCuota(100, ventana_s=0.4)
+    r1, e1 = await lim.admitir()
+    lim.consumir(r1, 100)
+    r2, e2 = await lim.admitir()
+    assert e1 < 0.05 and e2 >= 0.3                                        # esperó a que saliera de la ventana
+
+
+async def test_cuota_por_modelo_entre_ejecuciones_queda_en_la_traza(tmp_path):
+    d = _cfg(tmp_path, {"soporte": ["uno", "dos"]})
+    d["gobernanza"]["cuotas"] = [{"modelo": "mock-1", "tokens_minuto": 10, "ventana_s": 0.4}]
+    d["equipos"]["t_s"] = {"modo": "unico", "agentes": ["soporte"]}
+    m = await crear_motor(d)
+    try:
+        await m.ejecutar("t_s", "Primera petición bastante larga para gastar la cuota")
+        r = await m.ejecutar("t_s", "Segunda")
+        llm = [s for s in m.almacen.spans(r["id"]) if s["tipo"] == "llm"]
+        assert llm[0]["datos"]["espera_cuota_s"] >= 0.2
+    finally:
+        await m.detener()
+
+
+async def test_efecto_unico_no_se_repite_entre_ejecuciones(tmp_path):
+    d = _cfg(tmp_path, {"soporte": [ALTA, "Abierto S-1", ALTA, "Ya estaba abierto: S-1"]})
+    d["gobernanza"]["efectos_unicos"] = [{"herramienta": "prueba_alta", "clave": ["poliza"]}]
+    d["equipos"]["t_s"] = {"modo": "unico", "agentes": ["soporte"]}
+    m = await crear_motor(d)
+    try:
+        r1 = await m.ejecutar("t_s", "Abre expediente P-1 (web)")
+        r2 = await m.ejecutar("t_s", "Abre expediente P-1 (teléfono)")
+        assert LLAMADAS == [{"poliza": "P-1"}]                           # una sola alta entre las dos
+        hechos = [r["pizarra"]["_hechos"][0] for r in (r1, r2)]
+        assert sorted(bool(h.get("compartido")) for h in hechos) == [False, True]
+        assert all(h["resultado"]["numero"] == "S-1" for h in hechos)   # la segunda comunica la misma referencia
+        assert "efecto_compartido_evitado" in [a["accion"] for a in m.almacen.auditoria()]
+    finally:
+        await m.detener()

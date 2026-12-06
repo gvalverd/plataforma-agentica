@@ -95,8 +95,10 @@ Lo mismo que en la comparativa 2, con estos cambios:
 5. **Carga: la hipótesis era falsa tal como la planteamos.**
    - **Opus no fue el cuello de botella.** Con 24 a la vez, `unico_opus` terminó el
      primero (14,4 s) y su endpoint fue el más estable (máximo 8,6 s por llamada).
-     La plataforma lanza instancias del agente en paralelo, así que «un único agente»
-     no significa «una cosa detrás de otra».
+     La plataforma lanza una instancia del agente por ticket. **Corrección posterior:**
+     eso ya es un sistema de varios agentes sin orquestación, y solo funciona porque
+     los tickets son independientes. Cuando comparten algo, las copias no se ven
+     entre sí; ver la iteración 4 en la [bitácora](README.md).
    - **El endpoint barato fue el irregular.** Haiku tuvo colas de hasta 35 s y una
      llamada de 141,6 s que alargó la cascada entera. El tiempo total lo marca la
      llamada más lenta, no la media.

@@ -11,6 +11,7 @@
 | 1 | 2026-12-06 | Un equipo de especialistas con el modelo justo para cada tarea es más barato y mejor que un modelo grande para todo | **Falsa** | [comparativa-modelos](2026-12-06-comparativa-modelos.md) |
 | 2 | 2026-12-06 | Con un solo conocimiento compartido, un modelo barato que escala al caro cuando duda iguala la calidad por mucho menos | **Cierta en coste, a medias en control** | [comparativa-comunicacion](2026-12-06-comparativa-comunicacion.md) |
 | 3 | 2026-12-06 | Los controles en el motor (no en el prompt) cierran los fallos de la 2, y bajo carga simultánea el agente único con Opus es el cuello de botella | **Controles: cierta. Cuello de botella: falsa; lo que se agota es la cuota de Opus** | [comparativa-carga](2026-12-06-comparativa-carga.md) |
+| 4 | 2026-12-06 | Con cuota, Opus para todo deja esperando a los casos difíciles; y copias independientes repiten acciones cuando los tickets comparten cliente | **Ambas ciertas.** Basta un registro compartido en el motor, sin orquestador con modelo | [comparativa-coordinacion](2026-12-06-comparativa-coordinacion.md) |
 
 ## Iteración 1 · «Cada tarea a su modelo»
 
@@ -118,18 +119,52 @@ sacó el 97 % de la nota de Opus por 1/44 del coste. El fallo de la iteración 1
   **Opus** quien intentó, dos veces, reembolsar un cobro doble que nadie había
   pedido. El modelo más capaz también toma iniciativas que el negocio no quiere.
   Lo paró la precondición, no el modelo.
-- **Creíamos que un agente único no se puede paralelizar.** En la plataforma
-  cada ticket es una instancia: 24 Opus a la vez acabaron antes que nadie.
+- **Leímos mal la prueba de carga.** Concluimos que «un agente único sí se
+  paraleliza» porque 24 copias de Opus acabaron antes que nadie. Pero 24 copias
+  independientes ya son varios agentes, solo que sin orquestar. Funcionó porque
+  los 24 tickets no compartían nada. La pregunta buena es qué pasa cuando sí
+  comparten algo: el mismo cliente, el mismo cobro o el mismo siniestro. Eso se
+  mide en la iteración 4.
   - El endpoint barato fue el irregular, con una llamada de 141 s que hundió la cascada.
-  - Lo que sí es cierto: Opus en solitario consume 8,5 veces más cuota del modelo
-    potente por ticket. A escala, esa cuota se agota primero y deja sin Opus los
-    casos difíciles, aunque eso no lo hemos medido todavía.
+  - Lo que sí medimos: Opus en solitario consume 8,5 veces más cuota del modelo
+    potente por ticket. Que a escala esa cuota se agote y deje sin Opus los casos
+    difíciles era una inferencia; también se mide en la iteración 4.
 - **Obligar a consultar al asesor** lo hace usarse, pero encarece sin mejorar la
   nota. Una precondición determinista hace el mismo trabajo gratis.
 - **El verificador Sonnet** escaló más, pero cuesta tanto como las escaladas y
   ya no aporta mucho cuando hay precondiciones.
 - **Error de medición:** no registramos qué código HTTP provocó 52 reintentos.
   Corregido para la próxima.
+
+## Iteración 4 · «Cuota del modelo potente y tareas que comparten algo»
+
+**Lo que creíamos.** Dos cosas que la iteración 3 no había medido:
+- con una cuota de tokens, Opus atendiendo todo deja esperando a los casos difíciles;
+- copias independientes de un agente se pisan cuando dos tickets tocan lo mismo.
+
+**Lo que medimos:**
+
+| Prueba | Configuración | Resultado |
+|---|---|---|
+| A · 25 triviales + 4 difíciles, Opus con 40.000 tokens/min | Router | Difíciles en 38 s (p50), espera de cuota 0 s, 0,18 $ |
+| | Solo Opus | Difíciles en **149 s** (p50), **143 s** de espera de cuota, el 81 % de los tokens de Opus en triviales, 0,84 $ |
+| B · el mismo cliente escribe 5 veces sobre un cobro doble y un siniestro | Independientes | **3 reembolsos y 2 expedientes** donde tocaba 1 y 1 |
+| | Registro compartido en el motor | 1 y 1, con la misma referencia en todas las respuestas, mismo coste |
+| | Agrupar por cliente antes de repartir | 1 y 1, una respuesta por cliente, un 60 % más caro |
+
+**Lo que acertamos.** Las dos hipótesis. El «Opus ocupado en trivialidades» ya
+no es una inferencia: con cuota, los difíciles tardan 4 veces más. Y las copias
+independientes repiten acciones que, una por una, la supervisora aprueba porque
+parecen correctas.
+
+**En qué nos equivocamos:**
+- **Creíamos que coordinar exigía un orquestador.** Bastó con que el motor
+  recordara qué efectos ya se hicieron, con una clave por póliza e importe. Un
+  orquestador con modelo solo hace falta cuando lo común no tiene clave, como el
+  mismo incidente comunicado por dos vecinos.
+- **Interpretamos los reintentos de la iteración 3 como posible cuota.** Al
+  registrar el código HTTP no apareció ningún 429: eran cortes de red. Tres
+  ejecuciones fallaron por eso en esta ronda.
 
 ## Lo que sabemos hoy
 
@@ -140,6 +175,11 @@ sacó el 97 % de la nota de Opus por 1/44 del coste. El fallo de la iteración 1
 3. **El reparto que gana es el enrutado por dificultad con criterios explícitos:**
    modelo barato para lo habitual y el potente solo donde hace falta. No se gana
    repartiendo por funciones, como en la iteración 1.
-4. **Mide la cola, no la media:** bajo carga, la llamada más lenta marca el tiempo total.
-5. **Cada juez y cada referencia se equivocan alguna vez:** revisa sus fallos
+4. **Varios agentes sin coordinar solo valen para tareas independientes.** Si
+   comparten cliente o recurso, hace falta coordinación. La más barata es un
+   registro de efectos en el motor; el orquestador queda para lo que no tiene clave.
+5. **Reservar el modelo potente para lo difícil no es solo ahorro:** con cuota,
+   es lo que permite que lo difícil no espere.
+6. **Mide la cola, no la media:** bajo carga, la llamada más lenta marca el tiempo total.
+7. **Cada juez y cada referencia se equivocan alguna vez:** revisa sus fallos
    antes de sacar conclusiones.

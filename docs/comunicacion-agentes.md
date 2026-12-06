@@ -104,7 +104,21 @@ la herramienta. Así ni una alucinación ni una inyección pueden fabricar un he
   fija, como instrucciones, herramientas o esfuerzo. Así varias variantes de modelo
   comparten un solo texto de conocimiento.
 
-## 5. Recomendación por defecto
+## 5. Ejecuciones que comparten algo
+
+Cada ticket es una ejecución con su propia instancia del agente. Eso escala bien
+mientras los tickets sean independientes. Cuando comparten cliente, póliza o
+recurso, las instancias no se ven entre sí. En la comparativa 4, el mismo cliente
+escribió por tres canales y se ordenaron tres reembolsos del mismo cobro.
+
+| Mecanismo | Cuándo | Coste |
+|---|---|---|
+| `gobernanza.efectos_unicos` | Lo común tiene una clave exacta (póliza, importe, pedido) | Ninguno extra |
+| Agrupar antes de repartir | Conviene una sola respuesta por cliente | Más contexto por ejecución |
+| Orquestador con modelo que ve el lote | Lo común es semántico, como el mismo incidente comunicado por dos clientes | El más alto |
+| `gobernanza.cuotas` | Proteger la capacidad del modelo potente para lo difícil | Esperas visibles en la traza |
+
+## 6. Recomendación por defecto
 
 1. Empieza por **un agente único** con las instrucciones completas.
 2. Si la mayoría de casos son sencillos, pásalo a un modelo barato con **asesor**

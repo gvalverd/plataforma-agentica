@@ -1,6 +1,6 @@
 # Plan y estado
 
-**Última actualización:** 2026-12-06 · **Versión:** 0.1.1 · **Tests:** 75 en verde
+**Última actualización:** 2026-12-06 · **Versión:** 0.1.1 · **Tests:** 78 en verde
 
 > Qué está hecho y verificado, qué falta para producción y qué decisiones
 > están pendientes. La arquitectura está en [arquitectura.md](arquitectura.md).
@@ -18,6 +18,8 @@ Una segunda comparativa midió 7 arquitecturas de comunicación con normas compa
 [experimentos/2026-12-06-comparativa-comunicacion.md](experimentos/2026-12-06-comparativa-comunicacion.md),
 y una tercera, controles en el motor y carga simultánea:
 [experimentos/2026-12-06-comparativa-carga.md](experimentos/2026-12-06-comparativa-carga.md).
+La cuarta mide la cuota de Opus y los tickets que comparten cliente:
+[experimentos/2026-12-06-comparativa-coordinacion.md](experimentos/2026-12-06-comparativa-coordinacion.md).
 El relato completo, con los errores, está en [experimentos/README.md](experimentos/README.md).
 **No se han probado todavía los buses reales de ninguna nube** (fase F6).
 
@@ -47,7 +49,9 @@ Estados: ✅ hecho y probado · 🟡 hecho sin validar contra el servicio real �
 | T8 | Repetir la comparativa con ~30 tickets reales anonimizados, `unico` con Haiku/Sonnet, revisor Sonnet y herramienta `consultar_recibos` | F7 | 1 d | Tickets anonimizados |
 | T10 | ~~Verificador de otro modelo, precondiciones contra efectos no pedidos, asesor obligatorio, triaje con ejemplos~~ Hecho y medido en la comparativa 3 | F7 | — | — |
 | T11 | Tiempo máximo por llamada con reintento en otro modelo; reintentos y códigos HTTP como trazas | F7 | 1 d | — |
-| T12 | Ráfaga de 100–200 tickets (`router` frente a `unico_opus`) para medir la saturación de cuota | F7 | 0,5 d | Presupuesto aprobado |
+| T12 | ~~Saturación de cuota~~ Medida con cuota impuesta en la comparativa 4 | F7 | — | — |
+| T13 | Agrupación semántica de tickets antes de repartir (mismo incidente, clientes distintos) | F7 | 1 d | — |
+| T14 | `efectos_unicos` con restricción única en el almacén para varias instancias del motor | F8 | 0,5 d | T5 |
 | T9 | Revisor con acceso a las salidas de herramientas (no solo al texto) para detectar acciones no hechas | F7 | 0,5 d | — |
 | T2 | Prueba de humo en la nube elegida (D2): modelo, bus, secretos, artefactos, función serverless | F6 | 1–2 d | D2, cuenta de pruebas |
 | T3 | Conjunto de evaluación por equipo y comando `agentica evaluar` (puntuación, coste, latencia por modo) | F7 | 2–3 d | T1 |
@@ -82,3 +86,4 @@ Estados: ✅ hecho y probado · 🟡 hecho sin validar contra el servicio real �
 | 2026-12-06 | Proveedor `databricks` (API nativa de Anthropic del workspace), secreto `databricks:perfil`, precios con prefijo `databricks-`, corrección de notas internas en el modo reflexión, primera ejecución real y comparativa de modelos |
 | 2026-12-06 | Comunicación entre agentes: hechos, efectos idempotentes, asesor, verificaciones deterministas, modo `cascada`, `hereda`, `pasar: hechos`. Comparativa 2 de 7 arquitecturas (0,83 $ de ejecución + 1,05 $ de juez): Haiku con normas explícitas logra 4,61 de nota frente a 4,77 de Opus por 1/44 del coste |
 | 2026-12-06 | Precondiciones en el motor (`gobernanza.precondiciones`), consultas al asesor registradas, comparativa 3 con 24 tickets simultáneos (1,06 $ + 0,77 $ de juez): router con ejemplos 4,82 y 11/11 por 0,0043 $/ticket; Opus también intentó reembolsos no pedidos y los paró la precondición. Bitácora de experimentos en `docs/experimentos/README.md` |
+| 2026-12-06 | Cuotas de tokens por modelo (`gobernanza.cuotas`) y efectos únicos entre ejecuciones (`gobernanza.efectos_unicos`). Comparativa 4 (1,31 $): con cuota de Opus, los difíciles esperan 4× más si Opus atiende todo; las copias independientes ordenaron 3 reembolsos del mismo cobro y el registro compartido lo evitó al mismo coste |

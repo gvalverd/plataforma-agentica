@@ -12,12 +12,15 @@ import asyncio
 import importlib
 import json
 import logging
+import time
+from collections import defaultdict
 from typing import Any
 
 import yaml
 
 from .almacen import Almacen
 from .config import SistemaCfg, config_desde_yaml
+from .coordinacion import LimitadorCuota, clave_efecto
 from .documentacion import informe_ejecucion
 from .eventos import Disparador, Evento, crear_bus
 from .gobernanza import AprobacionRechazada, ErrorGobernanza, Gobernanza, PresupuestoEjecucion, redactar
@@ -102,6 +105,8 @@ class Motor:
         self.gob.pausado = pausado
         self.artefactos = Artefactos(cfg.nube.artefactos)
         self._sem = asyncio.Semaphore(cfg.gobernanza.max_ejecuciones_concurrentes)
+        self.cuotas = {c.modelo: LimitadorCuota(c.tokens_minuto, c.ventana_s) for c in cfg.gobernanza.cuotas}
+        self._cerrojos_efecto: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
     @classmethod
     def desde_fichero(cls, ruta: str, **kw: Any) -> "Motor":
@@ -228,8 +233,8 @@ class Motor:
     def _pizarra_final(ctx: Contexto) -> dict | None:
         p = dict(ctx.pizarra)
         if ctx.hechos:
-            p["_hechos"] = [{k: h[k] for k in ("agente", "herramienta", "argumentos", "resultado", "efectos")}
-                            for h in ctx.hechos]
+            p["_hechos"] = [{**{k: h[k] for k in ("agente", "herramienta", "argumentos", "resultado", "efectos")},
+                             **({"compartido": True} if h.get("compartido") else {})} for h in ctx.hechos]
         if ctx.consultas:
             p["_consultas"] = dict(ctx.consultas)
         return p or None
@@ -310,9 +315,21 @@ class Motor:
         async with self.tracer.span(ctx.id, "agente", nombre, {"modelo": modelo, "entrada": redac(entrada[:500])}) as sa:
             for _ in range(cfg.max_pasos):
                 ctx.presupuesto.verificar()
-                async with self.tracer.span(ctx.id, "llm", modelo) as sp:
-                    paso = await asyncio.to_thread(prov.paso, conv, modelo, specs, max_tokens=cfg.max_tokens,
-                                                   esfuerzo=cfg.esfuerzo, esquema=esquema, agente=nombre)
+                cuota = self.cuotas.get(modelo.split(":")[-1].removeprefix("databricks-"))
+                reserva, espera = (await cuota.admitir()) if cuota else (None, 0.0)
+                if espera:
+                    sa.datos["espera_cuota_s"] = round(sa.datos.get("espera_cuota_s", 0) + espera, 2)
+                async with self.tracer.span(ctx.id, "llm", modelo, {"espera_cuota_s": round(espera, 2)}
+                                            if espera else None) as sp:
+                    try:
+                        paso = await asyncio.to_thread(prov.paso, conv, modelo, specs, max_tokens=cfg.max_tokens,
+                                                       esfuerzo=cfg.esfuerzo, esquema=esquema, agente=nombre)
+                    except BaseException:
+                        if cuota:
+                            cuota.consumir(reserva, 0)
+                        raise
+                    if cuota:
+                        cuota.consumir(reserva, paso.uso.entrada + paso.uso.salida)
                     coste = self.precios.coste(paso.modelo, paso.uso)
                     sp.tokens_entrada, sp.tokens_salida, sp.coste, sp.modelo = (paso.uso.entrada, paso.uso.salida,
                                                                                 coste, paso.modelo)
@@ -408,31 +425,57 @@ class Motor:
                                          {"ejecucion": ctx.id, "motivos": fallos})
                     return ResultadoHerramienta(ll.id, "No se ejecuta: " + "; ".join(fallos) + ". Si de verdad "
                                                        "procede, cumple antes la condición; si no, no lo hagas.", True)
-            regla = self.gob.regla_herramienta(ll.nombre, agente)
-            if regla:
-                ok = await self.gob.solicitar_aprobacion(ctx.id, "herramienta", ll.nombre,
-                                                         {"agente": agente, "argumentos": ll.argumentos},
-                                                         regla.timeout_s)
-                sp.datos["aprobada"] = ok
-                if not ok:
-                    return ResultadoHerramienta(ll.id, "Una persona rechazó esta acción o no la aprobó a tiempo. "
-                                                       "No la repitas; explica qué necesitabas.", True)
+            unico = next((e for e in self.config.gobernanza.efectos_unicos if e.herramienta == ll.nombre), None)
+            if h.efectos and unico:
+                clave_u = clave_efecto(ll.nombre, unico.clave, ll.argumentos)
+                async with self._cerrojos_efecto[clave_u]:
+                    previo = self.almacen.efecto_unico(clave_u, time.time() - unico.ventana_h * 3600)
+                    if previo and previo["ejecucion_id"] != ctx.id:
+                        sp.datos["compartida"] = previo["ejecucion_id"]
+                        self.almacen.auditar(f"agente:{agente}", "efecto_compartido_evitado", ll.nombre,
+                                             {"ejecucion": ctx.id, "previa": previo["ejecucion_id"],
+                                              "argumentos": ll.argumentos})
+                        ctx.hechos.append({"agente": agente, "herramienta": ll.nombre, "argumentos": ll.argumentos,
+                                           "clave": json.dumps(ll.argumentos, sort_keys=True, ensure_ascii=False),
+                                           "resultado": previo["resultado"], "texto": previo["texto"],
+                                           "efectos": True, "compartido": True})
+                        return ResultadoHerramienta(ll.id, "(Ya se hizo en otra gestión de este mismo caso; no se "
+                                                           f"repite. Comunícalo con su referencia.) {previo['texto']}")
+                    res = await self._ejecutar_herramienta(ctx, agente, h, ll, sp)
+                    if not res.es_error and ctx.hechos and ctx.hechos[-1]["herramienta"] == ll.nombre:
+                        self.almacen.registrar_efecto_unico(clave_u, ll.nombre, ctx.id, ctx.hechos[-1]["resultado"],
+                                                            ctx.hechos[-1]["texto"])
+                    return res
+            return await self._ejecutar_herramienta(ctx, agente, h, ll, sp)
+
+    async def _ejecutar_herramienta(self, ctx: Contexto, agente: str, h: Herramienta, ll: LlamadaHerramienta,
+                                    sp: Any) -> ResultadoHerramienta:
+        """Aprobación (si la exige una regla), ejecución y registro del hecho."""
+        regla = self.gob.regla_herramienta(ll.nombre, agente)
+        if regla:
+            ok = await self.gob.solicitar_aprobacion(ctx.id, "herramienta", ll.nombre,
+                                                     {"agente": agente, "argumentos": ll.argumentos},
+                                                     regla.timeout_s)
+            sp.datos["aprobada"] = ok
+            if not ok:
+                return ResultadoHerramienta(ll.id, "Una persona rechazó esta acción o no la aprobó a tiempo. "
+                                                   "No la repitas; explica qué necesitabas.", True)
+        try:
+            salida = await asyncio.wait_for(h.ejecutar(ll.argumentos, ContextoHerramienta(ctx, agente)), 120)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            sp.datos["error"] = f"{type(e).__name__}: {e}"
+            return ResultadoHerramienta(ll.id, f"Error: {type(e).__name__}: {e}", True)
+        if h.registra_hecho:
             try:
-                salida = await asyncio.wait_for(h.ejecutar(ll.argumentos, ContextoHerramienta(ctx, agente)), 120)
-            except asyncio.CancelledError:
-                raise
-            except Exception as e:
-                sp.datos["error"] = f"{type(e).__name__}: {e}"
-                return ResultadoHerramienta(ll.id, f"Error: {type(e).__name__}: {e}", True)
-            if h.registra_hecho:
-                try:
-                    resultado: Any = json.loads(salida)
-                except (json.JSONDecodeError, TypeError):
-                    resultado = salida[:2000]
-                ctx.hechos.append({"agente": agente, "herramienta": ll.nombre, "argumentos": ll.argumentos,
-                                   "clave": json.dumps(ll.argumentos, sort_keys=True, ensure_ascii=False),
-                                   "resultado": resultado, "texto": salida[:2000], "efectos": h.efectos})
-            return ResultadoHerramienta(ll.id, salida[:50_000])
+                resultado: Any = json.loads(salida)
+            except (json.JSONDecodeError, TypeError):
+                resultado = salida[:2000]
+            ctx.hechos.append({"agente": agente, "herramienta": ll.nombre, "argumentos": ll.argumentos,
+                               "clave": json.dumps(ll.argumentos, sort_keys=True, ensure_ascii=False),
+                               "resultado": resultado, "texto": salida[:2000], "efectos": h.efectos})
+        return ResultadoHerramienta(ll.id, salida[:50_000])
 
     # -- eventos -------------------------------------------------------------
     async def emitir(self, tema: str, payload: dict, *, origen: str = "api", causa: dict | None = None,

@@ -83,6 +83,22 @@ class PrecondicionCfg(Base):
     mensaje: str = ""
 
 
+class CuotaCfg(Base):
+    """Tokens por minuto que puede consumir un modelo entre todas las ejecuciones del motor.
+    Al agotarse, las llamadas esperan su turno (la espera queda en la traza)."""
+    modelo: str = Field(description="Nombre del modelo sin proveedor, p. ej. claude-opus-5-5")
+    tokens_minuto: int = Field(gt=0)
+    ventana_s: float = Field(60, gt=0, description="Ventana de la cuota; 60 s salvo en pruebas")
+
+
+class EfectoUnicoCfg(Base):
+    """Una acción con efectos que no debe repetirse ENTRE ejecuciones distintas (el mismo cliente
+    escribiendo por dos canales): misma herramienta y mismos valores de `clave` dentro de la ventana."""
+    herramienta: str
+    clave: list[str] = Field(min_length=1, description="Argumentos que identifican el efecto")
+    ventana_h: float = Field(24, gt=0)
+
+
 class GuardarrailesCfg(Base):
     bloquear_patrones: list[str] = []
     redactar_pii: bool = True
@@ -107,6 +123,8 @@ class GobernanzaCfg(Base):
     presupuesto: PresupuestoCfg = PresupuestoCfg()
     aprobaciones: list[AprobacionCfg] = []
     precondiciones: list[PrecondicionCfg] = []
+    cuotas: list[CuotaCfg] = []
+    efectos_unicos: list[EfectoUnicoCfg] = []
     guardarrailes: GuardarrailesCfg = GuardarrailesCfg()
     herramientas_prohibidas: list[str] = []
     dominios_http_permitidos: list[str] = []
