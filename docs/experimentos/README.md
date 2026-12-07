@@ -166,6 +166,17 @@ parecen correctas.
   registrar el código HTTP no apareció ningún 429: eran cortes de red. Tres
   ejecuciones fallaron por eso en esta ronda.
 
+## Estudio con protocolo registrado (en curso)
+
+Las cuatro iteraciones son exploratorias. Para publicarlas como resultados las
+repetimos con un [protocolo registrado](estudio/protocolo.md) antes de gastar:
+corpus nuevo de 120 tickets generado por reglas (respuesta correcta sin modelo),
+separado en ajuste y prueba, repeticiones, juez validado con una persona y un
+tope de 10 $ que el código hace cumplir ([libro de gasto](estudio/gasto.json)).
+
+- **Fase 1** (1,11 $): [corpus](estudio/corpus.json) congelado y 30 respuestas
+  juzgadas; falta el etiquetado humano ciego para medir el acuerdo con el juez.
+
 ## Lo que sabemos hoy
 
 1. **Primero las normas explícitas y los controles en el motor; después, el modelo.**

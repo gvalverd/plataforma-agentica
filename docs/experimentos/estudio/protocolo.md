@@ -111,3 +111,7 @@ hipótesis que no se cumplan.
 | Fecha | Cambio | Motivo |
 |---|---|---|
 | 2026-12-07 | Protocolo registrado | — |
+| 2026-12-07 | Tope del estudio rebajado a 10 $ antes del commit de registro; fases redimensionadas | Decisión de presupuesto |
+| 2026-12-07 | Corpus congelado: 120 tickets (41 de ajuste, 79 de prueba) y 13 grupos (36 mensajes); SHA-256 de tickets y grupos `8cab490f5e325d3cf31c936d431f7e6b97895ab0f762b646b8e49f5cb6a89165`; 0 textos rechazados; 0,23 $ | Fase 1a |
+| 2026-12-07 | Respuestas para validar el juez: 30/30 acciones correctas; juez aplicado; hoja ciega `etiquetado_fase1.csv` pendiente de etiquetar. Fase 1: 1,11 $ | Fase 1b |
+| 2026-12-07 | Estimación de la fase 2 revisada: el router escala a Opus los difíciles e inyecciones (≈ 0,04 $ cada uno), así que 3 repeticiones del router no caben en 5,5 $. Si al llegar a la fase 2 el saldo no da, el router baja a 2 repeticiones; se decide antes de ver resultados de prueba | Medido en la fase 1 |
