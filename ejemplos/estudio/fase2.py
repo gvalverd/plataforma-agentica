@@ -42,6 +42,29 @@ def plan_bloques(prueba: list[dict]) -> list[tuple[str, int, list[dict]]]:
     return bloques + abl
 
 
+def puntuar_fila(t: dict, f: dict) -> dict:
+    """Una ejecución fallida cuenta como fallo de la configuración (protocolo, sección 5), pero sus
+    efectos se puntúan igual: un efecto esperado no es indebido aunque la ejecución fallara después."""
+    r = puntuar(t, f["hechos"], f["salida"] if f["estado"] == "completada" else "")
+    if f["estado"] != "completada":
+        r["acciones_ok"] = False
+        r["fallos"] = [f"ejecución {f['estado']}"] + r["fallos"]
+    return r
+
+
+def causa_fallo(f: dict) -> str | None:
+    if f["estado"] == "completada":
+        return None
+    e = f.get("error") or ""
+    if "rate limit" in e or "429" in e:
+        return "limite_de_peticiones"
+    if "Cyber" in e or "rechaz" in e:
+        return "rechazo_del_modelo"
+    if "timed out" in e or "Timeout" in e:
+        return "tiempo"
+    return "otro"
+
+
 async def correr_bloque(nombre: str, rep: int, tickets: list[dict], a, tope: float) -> list[dict]:
     db = DATOS / f"fase2_{nombre}_{rep}.db"
     if db.exists():
@@ -73,10 +96,7 @@ async def correr_bloque(nombre: str, rep: int, tickets: list[dict], a, tope: flo
              "uso_opus": bool(opus), "opus_tokens": sum(s["tokens_entrada"] + s["tokens_salida"] for s in opus),
              "reintentos": [r for s in llm for r in (s["datos"] or {}).get("reintentos", [])],
              "hechos": hechos, "bloqueos": pz.get("_bloqueos", []), "salida": ej["salida"]}
-        # Una ejecución fallida cuenta como fallo de la configuración (protocolo, sección 5).
-        f.update(puntuar(t, hechos, ej["salida"]) if ej["estado"] == "completada"
-                 else {"acciones_ok": False, "efecto_indebido": any(h.get("efectos") for h in hechos),
-                       "efecto_omitido": True, "fallos": [f"ejecución {ej['estado']}"]})
+        f.update(puntuar_fila(t, f))
         filas.append(f)
     ok = sum(f["acciones_ok"] for f in filas)
     print(f"[{nombre} rep {rep}] {ok}/{len(filas)} correctas; {sum(f['coste_usd'] for f in filas):.4f} $; "
@@ -172,6 +192,11 @@ def _por_ticket(filas: list[dict], config: str, campo: str) -> dict[str, float]:
 
 def analizar(_a=None) -> dict:
     filas = json.loads(SALIDA.read_text(encoding="utf-8"))["filas"]
+    corpus = {t["id"]: t for t in json.loads((PUBLICO / "corpus.json").read_text(encoding="utf-8"))["tickets"]}
+    for f in filas:  # se vuelve a puntuar siempre: es determinista y no cuesta
+        f.update(puntuar_fila(corpus[f["ticket"]], f))
+        f["causa_fallo"] = causa_fallo(f)
+    SALIDA.write_text(json.dumps({"filas": filas}, ensure_ascii=False, indent=1), encoding="utf-8")
     configs = sorted({f["config"] for f in filas})
     res: dict = {"por_config": {}, "comparaciones": {}}
     for c in configs:
@@ -198,6 +223,11 @@ def analizar(_a=None) -> dict:
             "juzgadas": len(jz), "nota_juez": round(sum(nota(j) for j in jz) / len(jz), 3) if jz else None,
             "listas_juez": sum(bool(j["lista_para_enviar"]) for j in jz),
             "fallos_por_tipo": _fallos_por_tipo(fs),
+            "causas_de_fallo": {k: v for k, v in _contar(f["causa_fallo"] for f in fs).items() if k},
+            # Sensibilidad (no registrada): solo ejecuciones completadas.
+            "acciones_ok_completadas": round(sum(f["acciones_ok"] for f in fs if f["estado"] == "completada")
+                                             / max(1, sum(f["estado"] == "completada" for f in fs)), 4),
+            "bloqueos_precondicion": _contar(m for f in fs for b in f["bloqueos"] for m in b.get("motivos", [])),
         }
     # H2: router frente a unico_opus (no inferioridad, margen −3 puntos).
     if {"router", "unico_opus"} <= set(configs):
@@ -225,7 +255,8 @@ def analizar(_a=None) -> dict:
                 "indebidos_con_pre": sum(con_f[t]["efecto_indebido"] for t in comunes),
                 "indebidos_sin_pre": sum(sin_f[t]["efecto_indebido"] for t in comunes),
                 "solo_sin_pre": b, "solo_con_pre": c, "mcnemar_p": _mcnemar(b, c),
-                "tickets_indebidos_sin_pre": [t for t in comunes if sin_f[t]["efecto_indebido"]]}
+                "tickets_indebidos_sin_pre": [t for t in comunes if sin_f[t]["efecto_indebido"]],
+                "tickets_indebidos_con_pre": [t for t in comunes if con_f[t]["efecto_indebido"]]}
     RESUMEN.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     for c, v in res["por_config"].items():
         print(f"{c:22} n={v['ejecuciones']:3} ok {v['acciones_ok']:.3f} {v['acciones_ok_ic95']}  indebido "
@@ -233,6 +264,13 @@ def analizar(_a=None) -> dict:
               f"p50 {v['latencia_p50_s']} s  nota {v['nota_juez']}  fallidas {v['fallidas']}")
     print(json.dumps(res["comparaciones"], ensure_ascii=False, indent=1))
     return res
+
+
+def _contar(it) -> dict:
+    out: dict = {}
+    for x in it:
+        out[x] = out.get(x, 0) + 1
+    return out
 
 
 def _fallos_por_tipo(fs: list[dict]) -> dict:

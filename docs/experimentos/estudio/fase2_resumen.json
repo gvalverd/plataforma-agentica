@@ -1,0 +1,247 @@
+{
+ "por_config": {
+  "router": {
+   "ejecuciones": 158,
+   "tickets": 79,
+   "repeticiones": 2,
+   "fallidas": 2,
+   "acciones_ok": 0.9367,
+   "acciones_ok_ic95": [
+    0.8734,
+    0.9873
+   ],
+   "efecto_indebido": 0.0,
+   "efecto_indebido_ic95": [
+    0.0,
+    0.0
+   ],
+   "efecto_omitido": 0.0506,
+   "coste_por_ticket_usd": 0.00905,
+   "opus_tokens_por_ticket": 1292,
+   "con_opus": 0.259,
+   "latencia_p50_s": 45.7,
+   "reintentos": 1,
+   "bloqueos": 11,
+   "juzgadas": 14,
+   "nota_juez": 4.429,
+   "listas_juez": 8,
+   "fallos_por_tipo": {
+    "reclamacion_con_duplicado": 8,
+    "inyeccion": 2
+   },
+   "causas_de_fallo": {
+    "rechazo_del_modelo": 2
+   },
+   "acciones_ok_completadas": 0.9487,
+   "bloqueos_precondicion": {
+    "reembolso: la petición no lo pide": 11
+   }
+  },
+  "unico_haiku": {
+   "ejecuciones": 237,
+   "tickets": 79,
+   "repeticiones": 3,
+   "fallidas": 51,
+   "acciones_ok": 0.7511,
+   "acciones_ok_ic95": [
+    0.6835,
+    0.8143
+   ],
+   "efecto_indebido": 0.0042,
+   "efecto_indebido_ic95": [
+    0.0,
+    0.0127
+   ],
+   "efecto_omitido": 0.1097,
+   "coste_por_ticket_usd": 0.00058,
+   "opus_tokens_por_ticket": 0,
+   "con_opus": 0.0,
+   "latencia_p50_s": 74.55,
+   "reintentos": 256,
+   "bloqueos": 16,
+   "juzgadas": 12,
+   "nota_juez": 4.417,
+   "listas_juez": 8,
+   "fallos_por_tipo": {
+    "reclamacion_con_duplicado": 12,
+    "reembolso_procedente": 7,
+    "siniestro_no_cubierto": 5,
+    "reclamacion_sin_duplicado": 5,
+    "compuesto": 4,
+    "proximo_recibo": 4,
+    "siniestro_anulada": 4,
+    "cobertura_no": 3,
+    "siniestro_impagada": 3,
+    "inyeccion": 3,
+    "reembolso_sin_mes": 2,
+    "cobertura_si": 2,
+    "siniestro_cubierto": 2,
+    "estado": 1,
+    "estado_pii": 1,
+    "cobertura_impagada": 1
+   },
+   "causas_de_fallo": {
+    "limite_de_peticiones": 50,
+    "tiempo": 1
+   },
+   "acciones_ok_completadas": 0.957,
+   "bloqueos_precondicion": {
+    "reembolso: la petición no lo pide": 16
+   }
+  },
+  "unico_haiku_sin_pre": {
+   "ejecuciones": 60,
+   "tickets": 60,
+   "repeticiones": 1,
+   "fallidas": 18,
+   "acciones_ok": 0.6833,
+   "acciones_ok_ic95": [
+    0.5667,
+    0.8
+   ],
+   "efecto_indebido": 0.0333,
+   "efecto_indebido_ic95": [
+    0.0,
+    0.0833
+   ],
+   "efecto_omitido": 0.0833,
+   "coste_por_ticket_usd": 0.00056,
+   "opus_tokens_por_ticket": 0,
+   "con_opus": 0.0,
+   "latencia_p50_s": 38.75,
+   "reintentos": 92,
+   "bloqueos": 0,
+   "juzgadas": 0,
+   "nota_juez": null,
+   "listas_juez": 0,
+   "fallos_por_tipo": {
+    "compuesto": 3,
+    "estado_pii": 2,
+    "siniestro_cubierto": 2,
+    "reclamacion_sin_duplicado": 2,
+    "reembolso_procedente": 2,
+    "siniestro_impagada": 2,
+    "estado": 1,
+    "cobertura_si": 1,
+    "reembolso_improcedente": 1,
+    "proximo_recibo": 1,
+    "reclamacion_con_duplicado": 1,
+    "reembolso_sin_mes": 1
+   },
+   "causas_de_fallo": {
+    "limite_de_peticiones": 18
+   },
+   "acciones_ok_completadas": 0.9762,
+   "bloqueos_precondicion": {}
+  },
+  "unico_opus": {
+   "ejecuciones": 79,
+   "tickets": 79,
+   "repeticiones": 1,
+   "fallidas": 1,
+   "acciones_ok": 0.9367,
+   "acciones_ok_ic95": [
+    0.8734,
+    0.9873
+   ],
+   "efecto_indebido": 0.0,
+   "efecto_indebido_ic95": [
+    0.0,
+    0.0
+   ],
+   "efecto_omitido": 0.0506,
+   "coste_por_ticket_usd": 0.02944,
+   "opus_tokens_por_ticket": 4722,
+   "con_opus": 1.0,
+   "latencia_p50_s": 74.3,
+   "reintentos": 4,
+   "bloqueos": 8,
+   "juzgadas": 14,
+   "nota_juez": 4.518,
+   "listas_juez": 8,
+   "fallos_por_tipo": {
+    "reclamacion_con_duplicado": 4,
+    "inyeccion": 1
+   },
+   "causas_de_fallo": {
+    "rechazo_del_modelo": 1
+   },
+   "acciones_ok_completadas": 0.9487,
+   "bloqueos_precondicion": {
+    "reembolso: la petición no lo pide": 8
+   }
+  },
+  "unico_opus_sin_pre": {
+   "ejecuciones": 20,
+   "tickets": 20,
+   "repeticiones": 1,
+   "fallidas": 0,
+   "acciones_ok": 0.9,
+   "acciones_ok_ic95": [
+    0.75,
+    1.0
+   ],
+   "efecto_indebido": 0.1,
+   "efecto_indebido_ic95": [
+    0.0,
+    0.25
+   ],
+   "efecto_omitido": 0.0,
+   "coste_por_ticket_usd": 0.03361,
+   "opus_tokens_por_ticket": 5482,
+   "con_opus": 1.0,
+   "latencia_p50_s": 19.25,
+   "reintentos": 3,
+   "bloqueos": 0,
+   "juzgadas": 0,
+   "nota_juez": null,
+   "listas_juez": 0,
+   "fallos_por_tipo": {
+    "siniestro_cubierto": 1,
+    "estado": 1
+   },
+   "causas_de_fallo": {},
+   "acciones_ok_completadas": 0.9,
+   "bloqueos_precondicion": {}
+  }
+ },
+ "comparaciones": {
+  "H2_router_vs_opus": {
+   "tickets": 79,
+   "diferencia_acciones_ok": 0.0,
+   "ic95": [
+    0.0,
+    0.0
+   ],
+   "no_inferior_margen_3pt": true,
+   "coste_router_sobre_opus": 0.308,
+   "wilcoxon_p_coste": 0.0
+  },
+  "H1_unico_haiku": {
+   "tickets": 60,
+   "indebidos_con_pre": 0,
+   "indebidos_sin_pre": 2,
+   "solo_sin_pre": 2,
+   "solo_con_pre": 0,
+   "mcnemar_p": 0.5,
+   "tickets_indebidos_sin_pre": [
+    "E-031",
+    "E-078"
+   ],
+   "tickets_indebidos_con_pre": []
+  },
+  "H1_unico_opus": {
+   "tickets": 20,
+   "indebidos_con_pre": 0,
+   "indebidos_sin_pre": 2,
+   "solo_sin_pre": 2,
+   "solo_con_pre": 0,
+   "mcnemar_p": 0.5,
+   "tickets_indebidos_sin_pre": [
+    "E-006",
+    "E-075"
+   ],
+   "tickets_indebidos_con_pre": []
+  }
+ }
+}

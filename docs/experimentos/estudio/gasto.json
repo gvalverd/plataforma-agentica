@@ -16,5 +16,59 @@
   "fase": "1",
   "paso": "juez sobre 30 respuestas",
   "usd": 0.4137
+ },
+ {
+  "fecha": "2026-12-07 19:44",
+  "fase": "2",
+  "paso": "unico_haiku rep 0",
+  "usd": 0.0479
+ },
+ {
+  "fecha": "2026-12-07 19:47",
+  "fase": "2",
+  "paso": "unico_opus rep 0",
+  "usd": 2.3259
+ },
+ {
+  "fecha": "2026-12-07 19:48",
+  "fase": "2",
+  "paso": "router rep 0",
+  "usd": 0.7275
+ },
+ {
+  "fecha": "2026-12-07 19:52",
+  "fase": "2",
+  "paso": "unico_haiku rep 1",
+  "usd": 0.0502
+ },
+ {
+  "fecha": "2026-12-07 19:53",
+  "fase": "2",
+  "paso": "router rep 1",
+  "usd": 0.7031
+ },
+ {
+  "fecha": "2026-12-07 19:55",
+  "fase": "2",
+  "paso": "unico_haiku rep 2",
+  "usd": 0.0387
+ },
+ {
+  "fecha": "2026-12-07 20:00",
+  "fase": "2",
+  "paso": "unico_haiku_sin_pre rep 0",
+  "usd": 0.0337
+ },
+ {
+  "fecha": "2026-12-07 20:04",
+  "fase": "2",
+  "paso": "unico_opus_sin_pre rep 0",
+  "usd": 0.6722
+ },
+ {
+  "fecha": "2026-12-07 20:07",
+  "fase": "2",
+  "paso": "juez sobre 45 respuestas",
+  "usd": 0.5175
  }
 ]

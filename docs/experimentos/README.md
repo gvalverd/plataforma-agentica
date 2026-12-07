@@ -176,6 +176,12 @@ tope de 10 $ que el código hace cumplir ([libro de gasto](estudio/gasto.json)).
 
 - **Fase 1** (1,11 $): [corpus](estudio/corpus.json) congelado y 30 respuestas
   juzgadas; falta el etiquetado humano ciego para medir el acuerdo con el juez.
+- **Fase 2** (5,12 $, [resultados](estudio/fase2.md)): el router acierta lo mismo
+  que Opus para todo (93,7 %, diferencia 0) por el 31 % del coste. Sin
+  precondiciones, Opus ordena reembolsos no pedidos en 2 de 20 tickets; con ellas,
+  en ninguno (p = 0,5: falta muestra). Y dos errores nuestros salieron a la luz con
+  el corpus nuevo: la precondición por palabras clave estaba sobreajustada
+  («devuelvan» no casa con `devol`) y el límite real de Databricks lo sufre Haiku, no Opus.
 
 ## Lo que sabemos hoy
 
