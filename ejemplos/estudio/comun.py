@@ -25,7 +25,8 @@ CONFIGS = ["unico_haiku", "unico_opus", "router"]
 
 def proveedor(perfil: str | None) -> dict:
     host = os.environ["DATABRICKS_HOST"].rstrip("/")
-    return {"databricks": {"tipo": "databricks", "base_url": host,
+    # T11: tiempo máximo por llamada y reintentos trazados por el motor (no por el SDK).
+    return {"databricks": {"tipo": "databricks", "base_url": host, "timeout_s": 90, "reintentos": 3,
                            "api_key": f"databricks:{perfil}" if perfil else "env:DATABRICKS_TOKEN"}}
 
 

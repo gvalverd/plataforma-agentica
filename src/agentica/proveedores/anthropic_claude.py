@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import json
 import os
+import random
+import time
 from typing import Any
 
 from ..config import ProveedorCfg
@@ -47,7 +49,10 @@ class ProveedorClaude(Proveedor):
         except ImportError as e:  # pragma: no cover - depende del entorno
             raise ErrorProveedor("Instala el extra: pip install 'agentica[anthropic]'") from e
         clave = resolver_secreto(self.cfg.api_key) if self.cfg.api_key else None
-        comunes: dict[str, Any] = {}
+        # Los reintentos los hace paso() para poder trazarlos; el SDK no reintenta.
+        comunes: dict[str, Any] = {"max_retries": 0}
+        if self.cfg.timeout_s:
+            comunes["timeout"] = self.cfg.timeout_s
         if self.cfg.cabeceras:
             comunes["default_headers"] = self.cfg.cabeceras
         t = self.cfg.tipo
@@ -106,10 +111,7 @@ class ProveedorClaude(Proveedor):
         if salida:
             params["output_config"] = salida
 
-        if self.cfg.tipo == "anthropic" and self.cfg.fallback_rechazo and modelo in MODELOS_CON_FALLBACK:
-            resp = self.cliente.beta.messages.create(betas=[BETA_FALLBACK], fallbacks="default", **params)
-        else:
-            resp = self.cliente.messages.create(**params)
+        resp, reintentos = self._crear(params, modelo)
 
         # Se devuelve el contenido completo (con bloques de razonamiento) tal cual.
         conv.mensajes.append({"role": "assistant", "content": resp.content})
@@ -136,4 +138,35 @@ class ProveedorClaude(Proveedor):
             except json.JSONDecodeError as e:
                 raise ErrorProveedor(f"Salida estructurada no válida de {agente}: {e}") from e
         return Paso(texto=texto, llamadas=llamadas, fin=fin, uso=uso, modelo=resp.model or modelo,
-                    datos=datos, detalle=detalle)
+                    datos=datos, detalle=detalle, reintentos=reintentos)
+
+    def _crear(self, params: dict, modelo: str) -> tuple[Any, list[str]]:
+        """Llama al modelo y reintenta con espera exponencial los errores transitorios."""
+        reintentos: list[str] = []
+        while True:
+            try:
+                if self.cfg.tipo == "anthropic" and self.cfg.fallback_rechazo and modelo in MODELOS_CON_FALLBACK:
+                    return (self.cliente.beta.messages.create(betas=[BETA_FALLBACK], fallbacks="default", **params),
+                            reintentos)
+                return self.cliente.messages.create(**params), reintentos
+            except Exception as e:  # noqa: BLE001 - se clasifica abajo
+                motivo = motivo_transitorio(e)
+                if motivo is None or len(reintentos) >= self.cfg.reintentos:
+                    if reintentos:
+                        e.add_note(f"Tras {len(reintentos)} reintentos: {reintentos}")
+                    raise
+                reintentos.append(motivo)
+                time.sleep(min(20.0, 0.5 * 2 ** len(reintentos)) * (0.5 + random.random()))
+
+
+def motivo_transitorio(e: Exception) -> str | None:
+    """Devuelve el motivo si el error merece reintento; None si no."""
+    nombre = type(e).__name__
+    if nombre in ("APITimeoutError", "ReadTimeout", "ConnectTimeout", "TimeoutException"):
+        return "tiempo"
+    if nombre in ("APIConnectionError", "ConnectError", "RemoteProtocolError"):
+        return "conexion"
+    estado = getattr(e, "status_code", None)
+    if estado in (408, 409, 429) or (isinstance(estado, int) and estado >= 500):
+        return f"http_{estado}"
+    return None

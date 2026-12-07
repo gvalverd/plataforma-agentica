@@ -30,6 +30,9 @@ class ProveedorCfg(Base):
     proyecto: str | None = None
     recurso: str | None = None
     fallback_rechazo: bool = True
+    timeout_s: float | None = Field(None, gt=0, description="Tiempo máximo por llamada; sin él, el del SDK (10 min)")
+    reintentos: int = Field(2, ge=0, le=10, description="Reintentos ante errores transitorios (red, 429, 5xx), "
+                                                       "hechos por el motor y trazados en el span de la llamada")
     cabeceras: dict[str, str] = {}
     parametros: dict[str, str] = {}
     guion: dict[str, list[Any]] = Field({}, description="Solo mock: respuestas por agente, en orden")

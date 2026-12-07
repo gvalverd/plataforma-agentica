@@ -52,6 +52,7 @@ class Paso:
     modelo: str
     datos: Any = None          # JSON ya validado cuando se pidió un esquema
     detalle: str = ""          # p. ej. categoría del rechazo
+    reintentos: list[str] = field(default_factory=list)  # motivo de cada reintento (red, 429, 5xx…)
 
 
 @dataclass

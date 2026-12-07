@@ -139,3 +139,54 @@ def test_claude_por_databricks(monkeypatch, tmp_path):
                                         api_key="databricks:mi_perfil")).cliente
     assert str(real.base_url).rstrip("/") == "https://adb-1.azuredatabricks.net/serving-endpoints/anthropic"
     assert real.auth_token == "dapi-falso"
+
+
+class APITimeoutError(Exception):
+    pass
+
+
+class ErrorHTTP(Exception):
+    def __init__(self, estado):
+        super().__init__(f"HTTP {estado}")
+        self.status_code = estado
+
+
+class ClienteQueFalla(ClienteFalso):
+    def __init__(self, fallos, respuestas):
+        super().__init__(respuestas)
+        self.fallos = list(fallos)
+
+    def _crear(self, via, kw):
+        if self.fallos:
+            raise self.fallos.pop(0)
+        return super()._crear(via, kw)
+
+
+def test_claude_reintentos_trazados(monkeypatch):
+    monkeypatch.setattr("agentica.proveedores.anthropic_claude.time.sleep", lambda s: None)
+    cli = ClienteQueFalla([APITimeoutError(), ErrorHTTP(429)], [resp([NS(type="text", text="ok")])])
+    p = ProveedorClaude(ProveedorCfg(tipo="databricks", base_url="https://adb-1.azuredatabricks.net",
+                                     reintentos=2), cliente=cli)
+    paso = p.paso(p.nueva_conversacion("", "hola"), "claude-haiku-5-5", [], max_tokens=10, esfuerzo=None,
+                  esquema=None, agente="a")
+    assert paso.texto == "ok" and paso.reintentos == ["tiempo", "http_429"]
+    # Sin reintentos disponibles, o con un error no transitorio, el error sube.
+    cli = ClienteQueFalla([APITimeoutError()], [resp([NS(type="text", text="ok")])])
+    p = ProveedorClaude(ProveedorCfg(tipo="anthropic", reintentos=0), cliente=cli)
+    with pytest.raises(APITimeoutError):
+        p.paso(p.nueva_conversacion("", "hola"), "claude-haiku-5-5", [], max_tokens=10, esfuerzo=None,
+               esquema=None, agente="a")
+    cli = ClienteQueFalla([ErrorHTTP(400)], [resp([NS(type="text", text="ok")])])
+    p = ProveedorClaude(ProveedorCfg(tipo="anthropic", reintentos=3), cliente=cli)
+    with pytest.raises(ErrorHTTP):
+        p.paso(p.nueva_conversacion("", "hola"), "claude-haiku-5-5", [], max_tokens=10, esfuerzo=None,
+               esquema=None, agente="a")
+
+
+def test_claude_cliente_sin_reintentos_del_sdk(monkeypatch):
+    pytest.importorskip("anthropic")
+    monkeypatch.setenv("DATABRICKS_TOKEN", "dapi-falso")
+    real = ProveedorClaude(ProveedorCfg(tipo="databricks", base_url="https://adb-1.azuredatabricks.net",
+                                        timeout_s=45), cliente=None)
+    cli = real.cliente
+    assert cli.max_retries == 0 and cli.timeout == 45

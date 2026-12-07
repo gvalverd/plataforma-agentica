@@ -334,6 +334,9 @@ class Motor:
                     sp.tokens_entrada, sp.tokens_salida, sp.coste, sp.modelo = (paso.uso.entrada, paso.uso.salida,
                                                                                 coste, paso.modelo)
                     sp.datos["fin"] = paso.fin
+                    if paso.reintentos:
+                        sp.datos["reintentos"] = paso.reintentos
+                        sa.datos["reintentos"] = sa.datos.get("reintentos", 0) + len(paso.reintentos)
                 ctx.tokens_entrada += paso.uso.entrada
                 ctx.tokens_salida += paso.uso.salida
                 if ctx.presupuesto.sumar(paso.uso, coste):
