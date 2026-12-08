@@ -7,7 +7,7 @@ con Claude y cómo la probamos con tickets de atención al cliente de un seguro.
 Esta segunda parte va de otra cosa: de cuántas veces nos equivocamos al sacar
 conclusiones y de qué cambió cuando dejamos de fiarnos de nosotros mismos.
 
-Todo el código, los datos y los errores están en abierto: [enlace al repositorio].
+Todo el código, los datos y los errores están en abierto: https://github.com/gvalverd/plataforma-agentica.
 
 ## La hipótesis de partida
 

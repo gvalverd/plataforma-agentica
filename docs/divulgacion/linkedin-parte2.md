@@ -20,6 +20,7 @@ Lo que funcionó, medido con un protocolo registrado antes de gastar y 79 ticket
 
 Todo el estudio costó menos de 10 $, con el tope impuesto en el propio código.
 
-Artículo completo, con los errores y los datos en abierto: [enlace a Medium]
+Artículo completo: [enlace a Medium]
+Código, datos y errores en abierto: https://github.com/gvalverd/plataforma-agentica
 
 #IA #AgentesIA #LLM #Claude #MLOps #Seguros
